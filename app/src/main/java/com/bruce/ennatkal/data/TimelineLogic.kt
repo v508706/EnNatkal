@@ -18,11 +18,20 @@ object TimelineLogic {
             .sortedByDescending { it.first }
 
     /** Title shown in lists: explicit title, else first line of the body, else a placeholder. */
-    fun displayTitle(entry: Entry): String =
+    fun displayTitle(entry: Entry, hasVoice: Boolean = false): String =
         entry.title.trim().ifEmpty {
             entry.body.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
-                ?.take(60) ?: "Untitled"
+                ?.take(60) ?: if (hasVoice) "Voice note" else "Untitled"
         }
+
+    /** 75_000 -> "1:15", 3_725_000 -> "1:02:05". */
+    fun formatDuration(ms: Long): String {
+        val total = (ms.coerceAtLeast(0) / 1000)
+        val h = total / 3600
+        val m = (total % 3600) / 60
+        val s = total % 60
+        return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+    }
 
     fun preview(entry: Entry, maxChars: Int = 120): String {
         val text = entry.body.replace(Regex("\\s+"), " ").trim()

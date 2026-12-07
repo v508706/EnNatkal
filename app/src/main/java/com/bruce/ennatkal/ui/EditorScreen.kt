@@ -39,7 +39,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.bruce.ennatkal.data.Entry
-import com.bruce.ennatkal.data.EntryDao
+import com.bruce.ennatkal.audio.AudioCrypto
+import com.bruce.ennatkal.audio.AudioStore
+import com.bruce.ennatkal.data.AudioClip
+import com.bruce.ennatkal.data.DiaryDatabase
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import com.bruce.ennatkal.R
+import kotlinx.coroutines.flow.flowOf
 import com.bruce.ennatkal.data.TimelineLogic
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -48,8 +57,19 @@ import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditorScreen(dao: EntryDao, entryId: Long?, onDone: () -> Unit) {
+fun EditorScreen(
+    db: DiaryDatabase,
+    audio: AudioCrypto,
+    entryId: Long?,
+    onDone: () -> Unit,
+    onAddVoice: (Long) -> Unit,
+) {
+    val dao = db.entries()
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    val clips by remember(entryId) {
+        if (entryId != null) db.clips().observeForEntry(entryId) else flowOf(emptyList<AudioClip>())
+    }.collectAsState(initial = emptyList())
     var loaded by remember { mutableStateOf(entryId == null) }
     var original by remember { mutableStateOf<Entry?>(null) }
     var title by remember { mutableStateOf("") }
@@ -70,23 +90,39 @@ fun EditorScreen(dao: EntryDao, entryId: Long?, onDone: () -> Unit) {
         }
     }
 
+    /** Saves changes; returns the entry id (null if a new entry is still empty). */
+    suspend fun persist(forceCreate: Boolean = false): Long? {
+        val now = System.currentTimeMillis()
+        val o = original
+        val empty = title.isBlank() && body.isBlank()
+        return when {
+            o == null && (!empty || forceCreate) -> dao.insert(
+                Entry(createdAt = createdAt, updatedAt = now, title = title.trim(), body = body,
+                    mood = mood, favourite = favourite)
+            ).also { id -> original = dao.get(id) }
+            o != null -> {
+                val changed = o.title != title.trim() || o.body != body || o.mood != mood || o.favourite != favourite
+                if (changed) {
+                    val updated = o.copy(title = title.trim(), body = body, mood = mood, favourite = favourite, updatedAt = now)
+                    dao.update(updated)
+                    original = updated
+                }
+                o.id
+            }
+            else -> null
+        }
+    }
+
     fun saveAndClose() {
         scope.launch {
-            val now = System.currentTimeMillis()
-            val o = original
-            val empty = title.isBlank() && body.isBlank()
-            when {
-                o == null && !empty -> dao.insert(
-                    Entry(createdAt = createdAt, updatedAt = now, title = title.trim(), body = body,
-                        mood = mood, favourite = favourite)
-                )
-                o != null -> {
-                    val changed = o.title != title.trim() || o.body != body || o.mood != mood || o.favourite != favourite
-                    if (changed) dao.update(o.copy(title = title.trim(), body = body, mood = mood,
-                        favourite = favourite, updatedAt = now))
-                }
-            }
+            persist()
             onDone()
+        }
+    }
+
+    fun addVoice() {
+        scope.launch {
+            persist(forceCreate = true)?.let(onAddVoice)
         }
     }
 
@@ -145,6 +181,19 @@ fun EditorScreen(dao: EntryDao, entryId: Long?, onDone: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
             HorizontalDivider()
+            if (clips.isNotEmpty()) {
+                Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    clips.forEach { clip ->
+                        ClipPlayer(clip, audio, onDelete = {
+                            scope.launch { AudioStore.deleteClip(ctx, db, clip) }
+                        })
+                    }
+                }
+            }
+            OutlinedButton(onClick = ::addVoice, modifier = Modifier.padding(top = 8.dp)) {
+                Icon(painterResource(R.drawable.ic_mic), null)
+                Text(if (clips.isEmpty()) "  Add voice note" else "  Add another voice note")
+            }
             PrivateTextField(
                 value = body,
                 onValueChange = { body = it },
@@ -163,7 +212,7 @@ fun EditorScreen(dao: EntryDao, entryId: Long?, onDone: () -> Unit) {
                 TextButton(onClick = {
                     confirmDelete = false
                     scope.launch {
-                        original?.let { dao.delete(it) }
+                        original?.let { AudioStore.deleteEntry(ctx, db, it) }
                         onDone()
                     }
                 }) { Text("Delete") }

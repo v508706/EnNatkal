@@ -20,8 +20,8 @@ android {
         // Android 11+: needed for Keystore keys that accept fingerprint OR screen-lock PIN.
         minSdk = 30
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-m1"
+        versionCode = 2
+        versionName = "0.2.0-m2"
     }
 
     signingConfigs {
@@ -79,6 +79,7 @@ dependencies {
     implementation(libs.sqlcipher.android)
     implementation(libs.androidx.sqlite)
     implementation(libs.androidx.biometric)
+    implementation(libs.tink.android)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)

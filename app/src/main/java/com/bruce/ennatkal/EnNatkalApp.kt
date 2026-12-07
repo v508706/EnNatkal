@@ -7,6 +7,7 @@ import android.os.SystemClock
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.bruce.ennatkal.audio.AudioCrypto
 import com.bruce.ennatkal.data.DiaryDatabase
 import com.bruce.ennatkal.security.KeyManager
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,7 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 sealed interface LockState {
     data object Locked : LockState
-    data class Unlocked(val db: DiaryDatabase) : LockState
+    data class Unlocked(val db: DiaryDatabase, val audio: AudioCrypto) : LockState
 }
 
 class EnNatkalApp : Application() {
@@ -54,7 +55,8 @@ class Session(private val app: Context) : DefaultLifecycleObserver {
         val key = KeyManager.databaseKey(prefs)
         try {
             val db = DiaryDatabase.open(app, key)
-            _state.value = LockState.Unlocked(db)
+            val audio = AudioCrypto.load(db.secrets())
+            _state.value = LockState.Unlocked(db, audio)
         } finally {
             key.fill(0)
         }

@@ -43,4 +43,14 @@ class TimelineLogicTest {
         val p = TimelineLogic.preview(entry(1, 2026, 12, 7, body = "a ".repeat(100)), 10)
         assertEquals("a a a a a…", p)
     }
+
+    @Test fun formatsDurations() {
+        assertEquals("0:00", TimelineLogic.formatDuration(0))
+        assertEquals("1:15", TimelineLogic.formatDuration(75_000))
+        assertEquals("1:02:05", TimelineLogic.formatDuration(3_725_000))
+    }
+
+    @Test fun voiceOnlyEntryTitle() {
+        assertEquals("Voice note", TimelineLogic.displayTitle(entry(1, 2026, 12, 7), hasVoice = true))
+    }
 }

@@ -2,4 +2,7 @@
 <resources>
     <string name="app_name">என் நாட்கள்</string>
     <string name="tagline">உங்கள் நாட்கள், இந்த ஃபோனில் மட்டும்.</string>
+    <string name="record">பதிவு</string>
+    <string name="record_long">இன்றைய பதிவு</string>
+    <string name="widget_description">ஒரு தட்டில் உங்கள் நாளைப் பதிவு செய்யுங்கள்</string>
 </resources>

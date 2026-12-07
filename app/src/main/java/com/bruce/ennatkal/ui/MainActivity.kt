@@ -1,6 +1,17 @@
 package com.bruce.ennatkal.ui
 
+import android.content.Intent
 import android.os.Bundle
+import android.text.format.DateFormat
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import com.bruce.ennatkal.audio.AudioStore
+import com.bruce.ennatkal.audio.RecState
+import com.bruce.ennatkal.audio.Recorder
+import java.io.File
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -29,31 +40,52 @@ sealed interface Screen {
     data object Timeline : Screen
     data class Editor(val entryId: Long?) : Screen
     data object Privacy : Screen
+    data class Record(val entryId: Long?, val autoStart: Boolean) : Screen
 }
+
+const val ACTION_RECORD = "com.bruce.ennatkal.RECORD"
 
 class MainActivity : FragmentActivity() {
     private val session: Session get() = (application as EnNatkalApp).session
     private val unlockError = mutableStateOf<String?>(null)
     private val unlocking = mutableStateOf(false)
+    /** Set by the widget / shortcut / Quick Settings tile. */
+    private val recordRequested = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         applySecureFlag()
+        handleIntent(intent)
         setContent {
             EnNatkalTheme {
                 val state by session.state.collectAsStateWithLifecycle()
                 when (val s = state) {
-                    LockState.Locked -> LockScreen(
+                    LockState.Locked -> {
+                        // Widget / tile / shortcut: go straight to the unlock prompt.
+                        LaunchedEffect(recordRequested.value) {
+                            if (recordRequested.value && !unlocking.value && !session.isFirstRun) startUnlock()
+                        }
+                        LockScreen(
                         firstRun = session.isFirstRun,
                         busy = unlocking.value,
                         error = unlockError.value,
                         onUnlock = ::startUnlock,
                     )
+                    }
                     is LockState.Unlocked -> UnlockedApp(s)
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        if (intent?.action == ACTION_RECORD) recordRequested.value = true
     }
 
     override fun onResume() {
@@ -71,26 +103,79 @@ class MainActivity : FragmentActivity() {
 
     @Composable
     private fun UnlockedApp(s: LockState.Unlocked) {
-        var screen by remember { mutableStateOf<Screen>(Screen.Timeline) }
-        val dao = s.db.entries()
+        var screen by remember {
+            // Coming back to a recording that is still running (e.g. after an auto-lock)?
+            mutableStateOf<Screen>(
+                if (Recorder.state.value != RecState.Idle) Screen.Record(Recorder.targetEntryId, false)
+                else Screen.Timeline
+            )
+        }
+        var orphans by remember { mutableStateOf<List<File>>(emptyList()) }
+        val scope = rememberCoroutineScope()
+
+        LaunchedEffect(Unit) {
+            orphans = withContext(Dispatchers.IO) { AudioStore.orphanRecordings(this@MainActivity) }
+        }
+        LaunchedEffect(recordRequested.value) {
+            if (recordRequested.value) {
+                recordRequested.value = false
+                if (screen !is Screen.Record) screen = Screen.Record(null, autoStart = true)
+            }
+        }
+
         BackHandler(enabled = screen != Screen.Timeline) { screen = Screen.Timeline }
         when (val sc = screen) {
             Screen.Timeline -> TimelineScreen(
-                dao = dao,
+                db = s.db,
                 onOpen = { screen = Screen.Editor(it) },
                 onNew = { screen = Screen.Editor(null) },
+                onRecord = { screen = Screen.Record(null, autoStart = true) },
                 onPrivacy = { screen = Screen.Privacy },
                 onLock = { session.lock() },
             )
             is Screen.Editor -> EditorScreen(
-                dao = dao,
+                db = s.db,
+                audio = s.audio,
                 entryId = sc.entryId,
                 onDone = { screen = Screen.Timeline },
+                onAddVoice = { id -> screen = Screen.Record(id, autoStart = true) },
+            )
+            is Screen.Record -> RecordScreen(
+                db = s.db,
+                audio = s.audio,
+                entryId = sc.entryId,
+                autoStart = sc.autoStart,
+                onSaved = { id -> screen = Screen.Editor(id) },
+                onCancel = { screen = if (sc.entryId != null) Screen.Editor(sc.entryId) else Screen.Timeline },
             )
             Screen.Privacy -> PrivacyScreen(
                 session = session,
                 onSecureChanged = { applySecureFlag() },
                 onBack = { screen = Screen.Timeline },
+            )
+        }
+
+        orphans.firstOrNull { it != Recorder.currentFile && it.exists() }?.let { file ->
+            val time = DateFormat.getTimeFormat(this).format(java.util.Date(AudioStore.startedAt(file)))
+            val day = DateFormat.getMediumDateFormat(this).format(java.util.Date(AudioStore.startedAt(file)))
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text("Recovered a recording") },
+                text = { Text("A recording from $day, $time wasn't saved (the app closed while recording). Keep it?") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        scope.launch {
+                            val id = withContext(Dispatchers.IO) {
+                                AudioStore.importRecording(this@MainActivity, s.db, s.audio, file, null)
+                            }
+                            orphans = orphans - file
+                            screen = Screen.Editor(id)
+                        }
+                    }) { Text("Keep") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { file.delete(); orphans = orphans - file }) { Text("Discard") }
+                },
             )
         }
     }

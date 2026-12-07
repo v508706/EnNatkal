@@ -14,13 +14,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.ui.res.painterResource
+import com.bruce.ennatkal.R
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.bruce.ennatkal.data.Entry
-import com.bruce.ennatkal.data.EntryDao
+import com.bruce.ennatkal.data.ClipSummary
+import com.bruce.ennatkal.data.DiaryDatabase
 import com.bruce.ennatkal.data.TimelineLogic
 import java.time.Instant
 import java.time.ZoneId
@@ -45,13 +49,16 @@ import java.time.format.DateTimeFormatter
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimelineScreen(
-    dao: EntryDao,
+    db: DiaryDatabase,
     onOpen: (Long) -> Unit,
     onNew: () -> Unit,
+    onRecord: () -> Unit,
     onPrivacy: () -> Unit,
     onLock: () -> Unit,
 ) {
-    val entries by remember(dao) { dao.observeAll() }.collectAsState(initial = null)
+    val entries by remember(db) { db.entries().observeAll() }.collectAsState(initial = null)
+    val voice by remember(db) { db.clips().observeSummaries() }.collectAsState(initial = emptyList())
+    val voiceByEntry = remember(voice) { voice.associateBy { it.entryId } }
     val zone = remember { ZoneId.systemDefault() }
     val monthFmt = remember { DateTimeFormatter.ofPattern("MMMM yyyy") }
     val dayFmt = remember { DateTimeFormatter.ofPattern("EEE, d MMM · h:mm a") }
@@ -67,11 +74,14 @@ fun TimelineScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onNew,
-                icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text("Write today") },
-            )
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SmallFloatingActionButton(onClick = onNew) { Icon(Icons.Filled.Create, "Write an entry") }
+                ExtendedFloatingActionButton(
+                    onClick = onRecord,
+                    icon = { Icon(painterResource(R.drawable.ic_mic), null) },
+                    text = { Text("Record today") },
+                )
+            }
         },
     ) { pad ->
         val list = entries
@@ -79,7 +89,7 @@ fun TimelineScreen(
             list == null -> Box(Modifier.fillMaxSize().padding(pad))
             list.isEmpty() -> Box(Modifier.fillMaxSize().padding(pad).padding(32.dp), Alignment.Center) {
                 Text(
-                    "No entries yet.\nTap \"Write today\" to start your first day.\n(Voice recording arrives in the next update.)",
+                    "No entries yet.\nTap \"Record today\" and talk about your day,\nor the pencil to type.",
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodyLarge,
                 )
@@ -102,7 +112,7 @@ fun TimelineScreen(
                         )
                     }
                     items(monthEntries, key = { it.id }) { e ->
-                        EntryCard(e, Instant.ofEpochMilli(e.createdAt).atZone(zone).format(dayFmt)) { onOpen(e.id) }
+                        EntryCard(e, voiceByEntry[e.id], Instant.ofEpochMilli(e.createdAt).atZone(zone).format(dayFmt)) { onOpen(e.id) }
                     }
                 }
             }
@@ -111,11 +121,15 @@ fun TimelineScreen(
 }
 
 @Composable
-private fun EntryCard(entry: Entry, date: String, onClick: () -> Unit) {
+private fun EntryCard(entry: Entry, voice: ClipSummary?, date: String, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(date, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                if (voice != null) {
+                    Text("🎙 " + TimelineLogic.formatDuration(voice.totalMs), style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.width(8.dp))
+                }
                 TimelineLogic.moodEmoji(entry.mood)?.let { Text(it) }
                 if (entry.favourite) {
                     Spacer(Modifier.width(6.dp))
@@ -123,7 +137,7 @@ private fun EntryCard(entry: Entry, date: String, onClick: () -> Unit) {
                 }
             }
             Text(
-                TimelineLogic.displayTitle(entry),
+                TimelineLogic.displayTitle(entry, hasVoice = voice != null),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(top = 4.dp),
             )

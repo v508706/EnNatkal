@@ -2,4 +2,7 @@
 <resources>
     <string name="app_name">En Natkal</string>
     <string name="tagline">Your days, only on this phone.</string>
+    <string name="record">Record</string>
+    <string name="record_long">Record today</string>
+    <string name="widget_description">One tap to record your day</string>
 </resources>

@@ -118,8 +118,8 @@ fun PrivacyScreen(session: Session, onSecureChanged: () -> Unit, onBack: () -> U
             }
 
             Text("Storage", style = MaterialTheme.typography.titleMedium)
-            Text("Encrypted with SQLCipher (AES-256). The key is protected by Android Keystore and your screen lock. Google backup is turned off for this app.")
-            Text("Version 0.1.0 · Milestone 1", style = MaterialTheme.typography.labelMedium)
+            Text("Diary text is encrypted with SQLCipher (AES-256). Voice notes are encrypted with Tink (AES-256-GCM) and play back without being decrypted to storage. All keys are protected by Android Keystore and your screen lock. Google backup is turned off for this app.")
+            Text("Version 0.2.0 · Milestone 2", style = MaterialTheme.typography.labelMedium)
         }
     }
 }
