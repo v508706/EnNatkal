@@ -10,6 +10,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.bruce.ennatkal.audio.AudioCrypto
 import com.bruce.ennatkal.data.DiaryDatabase
 import com.bruce.ennatkal.security.KeyManager
+import com.bruce.ennatkal.stt.TranscriptionQueue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -26,6 +27,7 @@ class EnNatkalApp : Application() {
         super.onCreate()
         session = Session(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(session)
+        TranscriptionQueue.onIdle = { session.closeIfLocked() }
     }
 }
 
@@ -37,6 +39,8 @@ class Session(private val app: Context) : DefaultLifecycleObserver {
     val state: StateFlow<LockState> = _state
 
     private var backgroundedAt = 0L
+    /** DB kept open after locking only while a transcription finishes. */
+    private var retained: LockState.Unlocked? = null
 
     var lockTimeoutSeconds: Int
         get() = prefs.getInt("lock_timeout_s", 60)
@@ -52,6 +56,7 @@ class Session(private val app: Context) : DefaultLifecycleObserver {
     @Synchronized
     fun openAfterAuth() {
         if (_state.value is LockState.Unlocked) return
+        retained?.let { _state.value = it; retained = null; return }
         val key = KeyManager.databaseKey(prefs)
         try {
             val db = DiaryDatabase.open(app, key)
@@ -64,8 +69,21 @@ class Session(private val app: Context) : DefaultLifecycleObserver {
 
     @Synchronized
     fun lock() {
-        (_state.value as? LockState.Unlocked)?.db?.close()
+        val open = _state.value as? LockState.Unlocked ?: return
         _state.value = LockState.Locked
+        if (TranscriptionQueue.isBusy) {
+            retained = open // closed by closeIfLocked() once the queue is idle
+        } else {
+            open.db.close()
+        }
+    }
+
+    @Synchronized
+    fun closeIfLocked() {
+        if (_state.value == LockState.Locked) {
+            retained?.db?.close()
+            retained = null
+        }
     }
 
     override fun onStop(owner: LifecycleOwner) {

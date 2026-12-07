@@ -184,7 +184,7 @@ fun EditorScreen(
             if (clips.isNotEmpty()) {
                 Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     clips.forEach { clip ->
-                        ClipPlayer(clip, audio, onDelete = {
+                        ClipPlayer(clip, db, audio, onDelete = {
                             scope.launch { AudioStore.deleteClip(ctx, db, clip) }
                         })
                     }

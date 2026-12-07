@@ -59,6 +59,8 @@ fun TimelineScreen(
     val entries by remember(db) { db.entries().observeAll() }.collectAsState(initial = null)
     val voice by remember(db) { db.clips().observeSummaries() }.collectAsState(initial = emptyList())
     val voiceByEntry = remember(voice) { voice.associateBy { it.entryId } }
+    val texts by remember(db) { db.transcripts().observeEntryTexts() }.collectAsState(initial = emptyList())
+    val textByEntry = remember(texts) { texts.groupBy({ it.entryId }, { it.text }).mapValues { it.value.joinToString(" ") } }
     val zone = remember { ZoneId.systemDefault() }
     val monthFmt = remember { DateTimeFormatter.ofPattern("MMMM yyyy") }
     val dayFmt = remember { DateTimeFormatter.ofPattern("EEE, d MMM · h:mm a") }
@@ -112,7 +114,7 @@ fun TimelineScreen(
                         )
                     }
                     items(monthEntries, key = { it.id }) { e ->
-                        EntryCard(e, voiceByEntry[e.id], Instant.ofEpochMilli(e.createdAt).atZone(zone).format(dayFmt)) { onOpen(e.id) }
+                        EntryCard(e, voiceByEntry[e.id], textByEntry[e.id].orEmpty(), Instant.ofEpochMilli(e.createdAt).atZone(zone).format(dayFmt)) { onOpen(e.id) }
                     }
                 }
             }
@@ -121,7 +123,7 @@ fun TimelineScreen(
 }
 
 @Composable
-private fun EntryCard(entry: Entry, voice: ClipSummary?, date: String, onClick: () -> Unit) {
+private fun EntryCard(entry: Entry, voice: ClipSummary?, transcript: String, date: String, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -137,12 +139,13 @@ private fun EntryCard(entry: Entry, voice: ClipSummary?, date: String, onClick: 
                 }
             }
             Text(
-                TimelineLogic.displayTitle(entry, hasVoice = voice != null),
+                TimelineLogic.displayTitle(entry, hasVoice = voice != null, transcript = transcript),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(top = 4.dp),
             )
-            val preview = TimelineLogic.preview(entry)
-            if (preview.isNotEmpty() && entry.title.isNotBlank()) {
+            val preview = TimelineLogic.preview(entry, transcript = transcript)
+            val titleFromText = entry.title.isBlank()
+            if (preview.isNotEmpty() && (!titleFromText || preview.length > 60)) {
                 Text(preview, style = MaterialTheme.typography.bodyMedium, maxLines = 3)
             }
         }

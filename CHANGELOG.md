@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0-m3 — 7 Dec 2026 (Milestone 3: speech-to-text)
+- On-device speech-to-text with whisper.cpp v1.7.4 (JNI, arm64; ARMv8.2 fp16 build picked automatically when the CPU supports it).
+- Bundled model: Whisper base multilingual (q5_1, ~57 MB) inside the APK. Works offline right after install.
+- Voice notes are transcribed automatically after saving (setting). Runs in the background with a generic "Processing" notification. If you lock mid-job, it finishes first and then the diary closes.
+- Audio is decoded in memory from the encrypted file (no plaintext on disk) and processed in ~5-minute chunks split at quiet moments.
+- Transcript under each voice note: tap a sentence to play from there, current sentence highlighted. Edit the text; the machine version is kept separately.
+- When you correct words, the app offers "Always fix X → Y?" (auto-correct dictionary). Whole-word, works with Tamil.
+- Re-transcribe per clip in Auto / English / Tamil; asks before replacing your edits.
+- Speech & models screen: default language, auto-transcribe on/off, import models (.bin), model per language, benchmark, hint words, auto-correct list, re-transcribe all, stop queue.
+- Timeline titles and previews use the transcript for voice-only entries.
+- New GitHub Action "Convert Tamil model": converts a Hugging Face Tamil Whisper fine-tune (default vasista22/whisper-tamil-small) into an importable file. No PC needed.
+- Database migration 2 → 3 keeps everything.
+
 ## 0.2.0-m2 — 7 Dec 2026 (Milestone 2: voice)
 - Record screen: big mic, timer, live level bars, pause/resume, discard (with confirm), save. 30-minute limit per clip.
 - Keeps recording with the screen off (foreground service, generic "Recording" notification).

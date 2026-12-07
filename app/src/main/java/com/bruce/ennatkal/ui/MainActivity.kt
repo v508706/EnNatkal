@@ -11,6 +11,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.bruce.ennatkal.audio.AudioStore
 import com.bruce.ennatkal.audio.RecState
 import com.bruce.ennatkal.audio.Recorder
+import com.bruce.ennatkal.stt.autoTranscribe
 import java.io.File
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
@@ -40,6 +41,7 @@ sealed interface Screen {
     data object Timeline : Screen
     data class Editor(val entryId: Long?) : Screen
     data object Privacy : Screen
+    data object Speech : Screen
     data class Record(val entryId: Long?, val autoStart: Boolean) : Screen
 }
 
@@ -123,7 +125,9 @@ class MainActivity : FragmentActivity() {
             }
         }
 
-        BackHandler(enabled = screen != Screen.Timeline) { screen = Screen.Timeline }
+        BackHandler(enabled = screen != Screen.Timeline) {
+            screen = if (screen == Screen.Speech) Screen.Privacy else Screen.Timeline
+        }
         when (val sc = screen) {
             Screen.Timeline -> TimelineScreen(
                 db = s.db,
@@ -151,7 +155,13 @@ class MainActivity : FragmentActivity() {
             Screen.Privacy -> PrivacyScreen(
                 session = session,
                 onSecureChanged = { applySecureFlag() },
+                onSpeech = { screen = Screen.Speech },
                 onBack = { screen = Screen.Timeline },
+            )
+            Screen.Speech -> SpeechScreen(
+                db = s.db,
+                audio = s.audio,
+                onBack = { screen = Screen.Privacy },
             )
         }
 
@@ -167,6 +177,7 @@ class MainActivity : FragmentActivity() {
                         scope.launch {
                             val id = withContext(Dispatchers.IO) {
                                 AudioStore.importRecording(this@MainActivity, s.db, s.audio, file, null)
+                                    .also { autoTranscribe(this@MainActivity, s.db, s.audio) }
                             }
                             orphans = orphans - file
                             screen = Screen.Editor(id)

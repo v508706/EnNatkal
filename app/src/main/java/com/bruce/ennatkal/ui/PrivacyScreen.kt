@@ -21,6 +21,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -52,7 +53,7 @@ fun requestedPermissions(ctx: Context): List<String> {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PrivacyScreen(session: Session, onSecureChanged: () -> Unit, onBack: () -> Unit) {
+fun PrivacyScreen(session: Session, onSecureChanged: () -> Unit, onSpeech: () -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val perms = remember { requestedPermissions(ctx) }
     val hasInternet = Manifest.permission.INTERNET in perms ||
@@ -63,7 +64,7 @@ fun PrivacyScreen(session: Session, onSecureChanged: () -> Unit, onBack: () -> U
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Privacy & settings") },
+                title = { Text("Settings & privacy") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             )
         },
@@ -89,6 +90,10 @@ fun PrivacyScreen(session: Session, onSecureChanged: () -> Unit, onBack: () -> U
                         else "Android will not let this app connect to the internet or your Wi-Fi. Your diary stays on this phone.",
                     )
                 }
+            }
+
+            OutlinedButton(onClick = onSpeech, modifier = Modifier.fillMaxWidth()) {
+                Text("🎙  Speech & models (language, Tamil model, hint words, auto-correct)")
             }
 
             Text("Permissions this app holds", style = MaterialTheme.typography.titleMedium)
@@ -118,8 +123,8 @@ fun PrivacyScreen(session: Session, onSecureChanged: () -> Unit, onBack: () -> U
             }
 
             Text("Storage", style = MaterialTheme.typography.titleMedium)
-            Text("Diary text is encrypted with SQLCipher (AES-256). Voice notes are encrypted with Tink (AES-256-GCM) and play back without being decrypted to storage. All keys are protected by Android Keystore and your screen lock. Google backup is turned off for this app.")
-            Text("Version 0.2.0 · Milestone 2", style = MaterialTheme.typography.labelMedium)
+            Text("Diary text is encrypted with SQLCipher (AES-256). Voice notes are encrypted with Tink (AES-256-GCM) and play back without being decrypted to storage. Speech-to-text runs on the phone (whisper.cpp). All keys are protected by Android Keystore and your screen lock. Google backup is turned off for this app.")
+            Text("Version 0.3.0 · Milestone 3", style = MaterialTheme.typography.labelMedium)
         }
     }
 }

@@ -18,6 +18,23 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Cache bundled speech model
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/models
+          key: whisper-ggml-base-q5_1-v1
+
+      - name: Download bundled speech model (Whisper base, multilingual, q5_1)
+        run: |
+          mkdir -p app/src/main/assets/models
+          F=app/src/main/assets/models/ggml-base-q5_1.bin
+          if [ ! -s "$F" ]; then
+            curl -fL --retry 3 -o "$F" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin
+          fi
+          ls -la app/src/main/assets/models
+          # sanity: whisper.cpp ggml magic
+          head -c 4 "$F" | grep -q lmgg
+
       - name: Unit tests
         run: chmod +x gradlew && ./gradlew --no-daemon testReleaseUnitTest
 

@@ -9,3 +9,4 @@ captures/
 app/*.jks
 app/keystore.properties
 *.keystore
+app/src/main/assets/models/

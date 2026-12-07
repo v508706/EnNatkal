@@ -19,5 +19,10 @@ Every build is signed with the same key, stored as the repo secrets `ENNATKAL_KE
 
 Requires Android 11+ and a screen lock (PIN, pattern or fingerprint).
 
+## Tamil speech model (free, no PC needed)
+1. On GitHub, open **Actions → Convert Tamil model → Run workflow** (defaults are fine). It takes about 10–15 minutes.
+2. Download **tamil-whisper-model** from the finished run, unzip it, and copy the `.bin` to your phone.
+3. In the app, go to Settings → Speech & models → **Import model file**, then tap **Tamil** on that model.
+
 ## Roadmap
 See `FEATURES.md`. The full build spec is in the "My APP store" Claude project (`Kural_Voice_Diary_Build_Prompt.md`).

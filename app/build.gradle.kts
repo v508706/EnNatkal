@@ -20,8 +20,17 @@ android {
         // Android 11+: needed for Keystore keys that accept fingerprint OR screen-lock PIN.
         minSdk = 30
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0-m2"
+        versionCode = 3
+        versionName = "0.3.0-m3"
+        ndk {
+            // 64-bit ARM phones only (every phone that runs Android 11 well).
+            abiFilters += listOf("arm64-v8a")
+        }
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DANDROID_STL=c++_static", "-DCMAKE_BUILD_TYPE=Release")
+            }
+        }
     }
 
     signingConfigs {
@@ -56,6 +65,21 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+    androidResources {
+        // Whisper model files: keep uncompressed so the first-run copy is fast.
+        noCompress += listOf("bin")
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
     }
 }
 

@@ -61,6 +61,7 @@ import com.bruce.ennatkal.audio.RecState
 import com.bruce.ennatkal.audio.Recorder
 import com.bruce.ennatkal.data.DiaryDatabase
 import com.bruce.ennatkal.data.TimelineLogic
+import com.bruce.ennatkal.stt.autoTranscribe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -125,7 +126,9 @@ fun RecordScreen(
                 error = "Nothing was recorded."
                 return@launch
             }
-            val id = withContext(Dispatchers.IO) { AudioStore.importRecording(ctx, db, audio, file, target) }
+            val id = withContext(Dispatchers.IO) {
+                AudioStore.importRecording(ctx, db, audio, file, target).also { autoTranscribe(ctx, db, audio) }
+            }
             onSaved(id)
         }
     }

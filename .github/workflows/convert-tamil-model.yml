@@ -1,0 +1,80 @@
+name: Convert Tamil model
+
+# Converts a Hugging Face Tamil fine-tuned Whisper model into a whisper.cpp file that
+# En Natkal can import. Run it from the Actions tab: "Run workflow".
+on:
+  workflow_dispatch:
+    inputs:
+      hf_model:
+        description: "Hugging Face model id"
+        default: "vasista22/whisper-tamil-small"
+        required: true
+      quant:
+        description: "Quantisation (q5_1 = smaller/faster, q8_0 = slightly more accurate, none = full size)"
+        default: "q5_1"
+        required: true
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install converter dependencies (CPU only)
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet "transformers<5" huggingface_hub numpy
+
+      - name: Get whisper.cpp and openai-whisper (for tokenizer assets)
+        run: |
+          git clone --depth 1 --branch v1.7.4 https://github.com/ggml-org/whisper.cpp
+          git clone --depth 1 https://github.com/openai/whisper
+
+      - name: Download model
+        run: |
+          python - <<PY
+          import os
+          from huggingface_hub import snapshot_download, hf_hub_download
+          snapshot_download("${{ inputs.hf_model }}", local_dir="hf-model",
+                            allow_patterns=["*.json", "*.txt", "pytorch_model.bin", "model.safetensors"])
+          # Fine-tunes share the OpenAI tokenizer; fill in any tokenizer file the repo lacks.
+          base = "openai/whisper-small"
+          for f in ["vocab.json", "added_tokens.json", "merges.txt", "normalizer.json", "tokenizer_config.json", "special_tokens_map.json"]:
+              if not os.path.exists(os.path.join("hf-model", f)):
+                  print("Using", f, "from", base)
+                  hf_hub_download(base, f, local_dir="hf-model")
+          PY
+          ls -la hf-model
+
+      - name: Convert to ggml
+        run: |
+          mkdir -p out
+          python whisper.cpp/models/convert-h5-to-ggml.py hf-model whisper out
+          ls -la out
+
+      - name: Quantise
+        if: ${{ inputs.quant != 'none' }}
+        run: |
+          cmake -S whisper.cpp -B wbuild -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON
+          cmake --build wbuild --config Release -j --target quantize
+          Q=$(find wbuild -type f -name 'quantize' -perm -u+x | head -1)
+          "$Q" out/ggml-model.bin out/ggml-model-${{ inputs.quant }}.bin ${{ inputs.quant }}
+          rm out/ggml-model.bin
+
+      - name: Name the file
+        run: |
+          NAME=$(echo "${{ inputs.hf_model }}" | sed 's#.*/##')
+          for f in out/*.bin; do
+            SUFFIX=$(basename "$f" .bin | sed 's/^ggml-model//')
+            mv "$f" "out/ggml-${NAME}${SUFFIX}.bin"
+          done
+          ls -la out
+          head -c 4 out/*.bin | grep -q lmgg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tamil-whisper-model
+          path: out/*.bin
+          retention-days: 30

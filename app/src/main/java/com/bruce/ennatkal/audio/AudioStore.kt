@@ -62,6 +62,7 @@ object AudioStore {
     }
 
     suspend fun deleteClip(ctx: Context, db: DiaryDatabase, clip: AudioClip) {
+        db.transcripts().deleteForClip(clip.id)
         db.clips().delete(clip)
         fileFor(ctx, clip).delete()
     }
