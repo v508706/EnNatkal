@@ -53,12 +53,14 @@ class MainActivity : FragmentActivity() {
     private val unlocking = mutableStateOf(false)
     /** Set by the widget / shortcut / Quick Settings tile. */
     private val recordRequested = mutableStateOf(false)
+    private val crashReport = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         applySecureFlag()
         handleIntent(intent)
+        crashReport.value = com.bruce.ennatkal.CrashLog.read(this)
         setContent {
             EnNatkalTheme {
                 val state by session.state.collectAsStateWithLifecycle()
@@ -72,6 +74,16 @@ class MainActivity : FragmentActivity() {
                         firstRun = session.isFirstRun,
                         busy = unlocking.value,
                         error = unlockError.value,
+                        crashReport = crashReport.value,
+                        onCopyCrash = {
+                            val cm = getSystemService(android.content.ClipboardManager::class.java)
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("En Natkal crash report", crashReport.value ?: ""))
+                            android.widget.Toast.makeText(this, "Copied. Paste it in your chat with Claude.", android.widget.Toast.LENGTH_LONG).show()
+                        },
+                        onDismissCrash = {
+                            com.bruce.ennatkal.CrashLog.clear(this)
+                            crashReport.value = null
+                        },
                         onUnlock = ::startUnlock,
                     )
                     }

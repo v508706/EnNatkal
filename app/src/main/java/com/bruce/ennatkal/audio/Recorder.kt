@@ -5,7 +5,6 @@ import android.content.Intent
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.SystemClock
-import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -79,7 +78,13 @@ object Recorder {
         segmentStart = SystemClock.elapsedRealtime()
         _levels.value = List(LEVEL_BARS) { 0f }
         _state.value = RecState.Active(0, paused = false)
-        ContextCompat.startForegroundService(app, Intent(app, RecorderService::class.java))
+        // Plain startService (we're in the foreground): the service then promotes itself to a
+        // foreground service. If the phone refuses that, recording still works while the app is open.
+        try {
+            app.startService(Intent(app, RecorderService::class.java))
+        } catch (e: Exception) {
+            com.bruce.ennatkal.CrashLog.record(app, e, "start RecorderService")
+        }
         startTicker()
     }
 

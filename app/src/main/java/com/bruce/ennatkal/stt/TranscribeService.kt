@@ -38,10 +38,14 @@ class TranscribeService : Service() {
             .setOngoing(true)
             .setProgress(0, 0, true)
             .build()
-        if (Build.VERSION.SDK_INT >= 34) {
-            ServiceCompat.startForeground(this, ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(ID, n)
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                ServiceCompat.startForeground(this, ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(ID, n)
+            }
+        } catch (e: Exception) {
+            com.bruce.ennatkal.CrashLog.record(this, e, "TranscribeService.startForeground")
         }
         if (!TranscriptionQueue.isBusy) stopSelf()
         return START_NOT_STICKY

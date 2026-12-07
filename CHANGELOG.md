@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 — 7 Dec 2026 (fix)
+- Fix: app closed when tapping Record on some phones. Background services are now started safely; if the phone refuses "foreground" status, recording continues while the app is open instead of crashing.
+- New offline crash report: if the app ever closes unexpectedly, the lock screen shows "Copy details" (technical info only, no diary text). Nothing is sent anywhere.
+
 ## 0.3.0-m3 — 7 Dec 2026 (Milestone 3: speech-to-text)
 - On-device speech-to-text with whisper.cpp v1.7.4 (JNI, arm64; ARMv8.2 fp16 build picked automatically when the CPU supports it).
 - Bundled model: Whisper base multilingual (q5_1, ~57 MB) inside the APK. Works offline right after install.

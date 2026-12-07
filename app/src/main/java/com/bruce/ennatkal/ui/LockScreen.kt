@@ -13,6 +13,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -26,7 +28,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun LockScreen(firstRun: Boolean, busy: Boolean, error: String?, onUnlock: () -> Unit) {
+fun LockScreen(
+    firstRun: Boolean,
+    busy: Boolean,
+    error: String?,
+    crashReport: String?,
+    onCopyCrash: () -> Unit,
+    onDismissCrash: () -> Unit,
+    onUnlock: () -> Unit,
+) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier
@@ -41,6 +51,29 @@ fun LockScreen(firstRun: Boolean, busy: Boolean, error: String?, onUnlock: () ->
             Text("என் நாட்கள்", style = MaterialTheme.typography.headlineLarge)
             Text("En Natkal", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(24.dp))
+
+            if (crashReport != null) {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Sorry, the app closed unexpectedly last time", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "A technical report was saved on this phone (no diary text). Copy it and send it to fix the problem.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            crashReport.lineSequence().drop(4).take(3).joinToString("\n"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 4,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = onCopyCrash) { Text("Copy details") }
+                            OutlinedButton(onClick = onDismissCrash) { Text("Dismiss") }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+            }
 
             if (firstRun) {
                 Card(Modifier.fillMaxWidth()) {

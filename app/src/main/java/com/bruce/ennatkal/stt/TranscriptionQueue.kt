@@ -3,7 +3,6 @@ package com.bruce.ennatkal.stt
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
-import androidx.core.content.ContextCompat
 import com.bruce.ennatkal.audio.AudioCrypto
 import com.bruce.ennatkal.audio.AudioStore
 import com.bruce.ennatkal.data.DiaryDatabase
@@ -61,7 +60,11 @@ object TranscriptionQueue {
         }
         if (worker?.isActive != true) {
             val app = ctx.applicationContext
-            ContextCompat.startForegroundService(app, Intent(app, TranscribeService::class.java))
+            try {
+                app.startService(Intent(app, TranscribeService::class.java))
+            } catch (e: Exception) {
+                com.bruce.ennatkal.CrashLog.record(app, e, "start TranscribeService")
+            }
             worker = scope.launch { runLoop(app) }
         }
     }

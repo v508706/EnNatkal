@@ -25,6 +25,7 @@ class EnNatkalApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         session = Session(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(session)
         TranscriptionQueue.onIdle = { session.closeIfLocked() }

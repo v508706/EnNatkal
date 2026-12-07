@@ -40,7 +40,12 @@ class RecorderService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        } catch (e: Exception) {
+            // e.g. SecurityException on some Android 14+ phones. Keep recording; just no screen-off guarantee.
+            com.bruce.ennatkal.CrashLog.record(this, e, "RecorderService.startForeground")
+        }
         if (Recorder.state.value == RecState.Idle) {
             // Process was restarted without an active recorder: nothing to keep alive.
             stopSelf()

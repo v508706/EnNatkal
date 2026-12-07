@@ -20,8 +20,8 @@ android {
         // Android 11+: needed for Keystore keys that accept fingerprint OR screen-lock PIN.
         minSdk = 30
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0-m3"
+        versionCode = 4
+        versionName = "0.3.1"
         ndk {
             // 64-bit ARM phones only (every phone that runs Android 11 well).
             abiFilters += listOf("arm64-v8a")

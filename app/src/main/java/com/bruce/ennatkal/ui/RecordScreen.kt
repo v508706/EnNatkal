@@ -89,7 +89,8 @@ fun RecordScreen(
         try {
             Recorder.start(ctx, entryId)
         } catch (e: Exception) {
-            error = "Couldn't start the microphone. Is another app using it?"
+            com.bruce.ennatkal.CrashLog.record(ctx, e, "Recorder.start")
+            error = "Couldn't start the microphone (${e.javaClass.simpleName}). Is another app using it?"
         }
     }
 
