@@ -1,0 +1,153 @@
+package com.bruce.ennatkal.ui
+
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+import androidx.biometric.BiometricPrompt
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.bruce.ennatkal.EnNatkalApp
+import com.bruce.ennatkal.LockState
+import com.bruce.ennatkal.Session
+import com.bruce.ennatkal.security.KeyManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+sealed interface Screen {
+    data object Timeline : Screen
+    data class Editor(val entryId: Long?) : Screen
+    data object Privacy : Screen
+}
+
+class MainActivity : FragmentActivity() {
+    private val session: Session get() = (application as EnNatkalApp).session
+    private val unlockError = mutableStateOf<String?>(null)
+    private val unlocking = mutableStateOf(false)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        applySecureFlag()
+        setContent {
+            EnNatkalTheme {
+                val state by session.state.collectAsStateWithLifecycle()
+                when (val s = state) {
+                    LockState.Locked -> LockScreen(
+                        firstRun = session.isFirstRun,
+                        busy = unlocking.value,
+                        error = unlockError.value,
+                        onUnlock = ::startUnlock,
+                    )
+                    is LockState.Unlocked -> UnlockedApp(s)
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applySecureFlag()
+    }
+
+    fun applySecureFlag() {
+        if (session.secureScreen) {
+            window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    @Composable
+    private fun UnlockedApp(s: LockState.Unlocked) {
+        var screen by remember { mutableStateOf<Screen>(Screen.Timeline) }
+        val dao = s.db.entries()
+        BackHandler(enabled = screen != Screen.Timeline) { screen = Screen.Timeline }
+        when (val sc = screen) {
+            Screen.Timeline -> TimelineScreen(
+                dao = dao,
+                onOpen = { screen = Screen.Editor(it) },
+                onNew = { screen = Screen.Editor(null) },
+                onPrivacy = { screen = Screen.Privacy },
+                onLock = { session.lock() },
+            )
+            is Screen.Editor -> EditorScreen(
+                dao = dao,
+                entryId = sc.entryId,
+                onDone = { screen = Screen.Timeline },
+            )
+            Screen.Privacy -> PrivacyScreen(
+                session = session,
+                onSecureChanged = { applySecureFlag() },
+                onBack = { screen = Screen.Timeline },
+            )
+        }
+    }
+
+    private fun startUnlock() {
+        unlockError.value = null
+        try {
+            KeyManager.ensureMasterKey()
+        } catch (e: Exception) {
+            unlockError.value =
+                "Please set a screen lock (PIN, pattern or fingerprint) in phone Settings first. " +
+                    "En Natkal uses it to protect your diary."
+            return
+        }
+        val prompt = BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    openDiary()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
+                        errorCode != BiometricPrompt.ERROR_CANCELED
+                    ) {
+                        unlockError.value = errString.toString()
+                    }
+                }
+            },
+        )
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Unlock En Natkal")
+            .setSubtitle("என் நாட்கள்")
+            .setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL)
+            .build()
+        prompt.authenticate(info)
+    }
+
+    private fun openDiary() {
+        unlocking.value = true
+        lifecycleScope.launch {
+            val error = withContext(Dispatchers.IO) {
+                try {
+                    session.openAfterAuth()
+                    null
+                } catch (e: android.security.keystore.KeyPermanentlyInvalidatedException) {
+                    "The phone's screen lock was removed, so the diary key is gone. " +
+                        "Restore from your encrypted backup."
+                } catch (e: android.security.keystore.UserNotAuthenticatedException) {
+                    "Unlock took too long. Please try again."
+                } catch (e: Exception) {
+                    "Could not open the diary: ${e.javaClass.simpleName}"
+                }
+            }
+            unlocking.value = false
+            unlockError.value = error
+        }
+    }
+}

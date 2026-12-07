@@ -1,0 +1,31 @@
+package com.bruce.ennatkal.data
+
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
+
+/** Pure helpers (unit-tested on the JVM). */
+object TimelineLogic {
+    val MOODS = listOf("😞", "🙁", "😐", "🙂", "😄")
+
+    fun moodEmoji(mood: Int?): String? = mood?.takeIf { it in 1..5 }?.let { MOODS[it - 1] }
+
+    /** Entries newest-first, grouped by month, months newest-first. */
+    fun groupByMonth(entries: List<Entry>, zone: ZoneId): List<Pair<YearMonth, List<Entry>>> =
+        entries.sortedByDescending { it.createdAt }
+            .groupBy { YearMonth.from(Instant.ofEpochMilli(it.createdAt).atZone(zone)) }
+            .toList()
+            .sortedByDescending { it.first }
+
+    /** Title shown in lists: explicit title, else first line of the body, else a placeholder. */
+    fun displayTitle(entry: Entry): String =
+        entry.title.trim().ifEmpty {
+            entry.body.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
+                ?.take(60) ?: "Untitled"
+        }
+
+    fun preview(entry: Entry, maxChars: Int = 120): String {
+        val text = entry.body.replace(Regex("\\s+"), " ").trim()
+        return if (text.length <= maxChars) text else text.take(maxChars).trimEnd() + "…"
+    }
+}
