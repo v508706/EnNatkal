@@ -127,8 +127,18 @@ fun RecordScreen(
                 error = "Nothing was recorded."
                 return@launch
             }
-            val id = withContext(Dispatchers.IO) {
-                AudioStore.importRecording(ctx, db, audio, file, target).also { autoTranscribe(ctx, db, audio) }
+            val id = try {
+                withContext(Dispatchers.IO) { AudioStore.importRecording(ctx, db, audio, file, target) }
+            } catch (e: Throwable) {
+                com.bruce.ennatkal.CrashLog.record(ctx, e, "save recording")
+                saving = false
+                error = "Couldn't save (${e.javaClass.simpleName}). The recording is kept; it will be offered again next time you unlock."
+                return@launch
+            }
+            try {
+                autoTranscribe(ctx, db, audio)
+            } catch (e: Throwable) {
+                com.bruce.ennatkal.CrashLog.record(ctx, e, "auto-transcribe")
             }
             onSaved(id)
         }

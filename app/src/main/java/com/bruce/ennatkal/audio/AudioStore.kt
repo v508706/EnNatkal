@@ -5,6 +5,7 @@ import android.media.MediaMetadataRetriever
 import com.bruce.ennatkal.data.AudioClip
 import com.bruce.ennatkal.data.DiaryDatabase
 import com.bruce.ennatkal.data.Entry
+import androidx.room.withTransaction
 import java.io.File
 import java.util.UUID
 
@@ -51,13 +52,23 @@ object AudioStore {
         val plainSize = src.length()
         val name = UUID.randomUUID().toString() + ".enc"
         val dst = File(audioDir(ctx), name)
-        crypto.encryptFile(src, dst)
-        val id = entryId?.takeIf { db.entries().get(it) != null }
-            ?: db.entries().insert(Entry(createdAt = started, updatedAt = started, title = "", body = ""))
-        db.clips().insert(
-            AudioClip(entryId = id, fileName = name, createdAt = started, durationMs = duration, sizeBytes = plainSize)
-        )
-        src.delete()
+        // Leftovers from an earlier failed attempt.
+        audioDir(ctx).listFiles { f -> f.name.endsWith(".part") }?.forEach { it.delete() }
+        try {
+            crypto.encryptFile(src, dst)
+        } catch (e: Throwable) {
+            dst.delete()
+            throw e
+        }
+        val id = db.withTransaction {
+            val id = entryId?.takeIf { db.entries().get(it) != null }
+                ?: db.entries().insert(Entry(createdAt = started, updatedAt = started, title = "", body = ""))
+            db.clips().insert(
+                AudioClip(entryId = id, fileName = name, createdAt = started, durationMs = duration, sizeBytes = plainSize)
+            )
+            id
+        }
+        src.delete() // only after the encrypted copy and the DB rows are safely in place
         return id
     }
 

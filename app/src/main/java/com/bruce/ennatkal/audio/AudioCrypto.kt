@@ -12,6 +12,7 @@ import com.google.crypto.tink.streamingaead.StreamingAeadConfig
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.FilterOutputStream
 import java.nio.ByteBuffer
 import java.nio.channels.SeekableByteChannel
 
@@ -30,9 +31,16 @@ class AudioCrypto private constructor(private val aead: StreamingAead) {
         dst.parentFile?.mkdirs()
         val tmp = File(dst.parentFile, dst.name + ".part")
         FileOutputStream(tmp).use { fos ->
-            aead.newEncryptingStream(fos, ad(dst.name)).use { out ->
-                FileInputStream(src).use { it.copyTo(out, 64 * 1024) }
+            // Tink's encrypting stream closes the stream it writes to. Shield the real file stream
+            // so we can still fsync it afterwards (syncing an already-closed file made Save crash in 0.2–0.3.1).
+            val shield = object : FilterOutputStream(fos) {
+                override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
+                override fun close() = flush()
             }
+            aead.newEncryptingStream(shield, ad(dst.name)).use { enc ->
+                FileInputStream(src).use { it.copyTo(enc, 64 * 1024) }
+            }
+            fos.flush()
             fos.fd.sync()
         }
         check(tmp.renameTo(dst)) { "Could not finish writing ${dst.name}" }

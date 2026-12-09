@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2 — 9 Dec 2026 (fix)
+- Fix: Save (and "Keep" on a recovered recording) closed the app. Encryption finished, then the app tried to sync an already-closed file (SyncFailedException). Recordings left behind by this bug are offered again and now save correctly.
+- Saving is now all-or-nothing: the encrypted file and the diary rows are written first; only then is the temporary recording deleted.
+- If saving ever fails, the app shows the reason and keeps the recording instead of closing.
+
 ## 0.3.1 — 7 Dec 2026 (fix)
 - Fix: app closed when tapping Record on some phones. Background services are now started safely; if the phone refuses "foreground" status, recording continues while the app is open instead of crashing.
 - New offline crash report: if the app ever closes unexpectedly, the lock screen shows "Copy details" (technical info only, no diary text). Nothing is sent anywhere.

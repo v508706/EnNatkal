@@ -187,12 +187,26 @@ class MainActivity : FragmentActivity() {
                 confirmButton = {
                     TextButton(onClick = {
                         scope.launch {
-                            val id = withContext(Dispatchers.IO) {
-                                AudioStore.importRecording(this@MainActivity, s.db, s.audio, file, null)
-                                    .also { autoTranscribe(this@MainActivity, s.db, s.audio) }
+                            try {
+                                val id = withContext(Dispatchers.IO) {
+                                    AudioStore.importRecording(this@MainActivity, s.db, s.audio, file, null)
+                                }
+                                orphans = orphans - file
+                                screen = Screen.Editor(id)
+                                try {
+                                    autoTranscribe(this@MainActivity, s.db, s.audio)
+                                } catch (e: Throwable) {
+                                    com.bruce.ennatkal.CrashLog.record(this@MainActivity, e, "auto-transcribe")
+                                }
+                            } catch (e: Throwable) {
+                                com.bruce.ennatkal.CrashLog.record(this@MainActivity, e, "recover recording")
+                                orphans = orphans - file // hide for now; offered again next unlock
+                                android.widget.Toast.makeText(
+                                    this@MainActivity,
+                                    "Couldn't save the recording (${e.javaClass.simpleName}). It's kept and will be offered again.",
+                                    android.widget.Toast.LENGTH_LONG,
+                                ).show()
                             }
-                            orphans = orphans - file
-                            screen = Screen.Editor(id)
                         }
                     }) { Text("Keep") }
                 },
