@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4 — 24 Dec 2026
+- Fix (from Bruce's crash report, OnePlus · Android 16): app closed on the Record screen with "Can only use lower 16 bits for requestCode". Cause: the biometric library pulled in an old Fragment library that rejects the permission launcher's request codes. Now pinned to a current Fragment version.
+- Notification permission is asked only once; recording never depends on it.
+
 ## 0.3.3 — 23 Dec 2026
 - Found why fixes weren't reaching the phone: the signing-key secrets were never set, so every build had a different temporary key and Android refused to install it as an update. The build now stops with a clear error unless the key secrets exist.
 - Version number shown on the lock screen and in Settings, so you can see which build is installed.

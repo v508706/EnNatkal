@@ -106,11 +106,26 @@ fun RecordScreen(
             if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 add(Manifest.permission.RECORD_AUDIO)
             }
+            val prefs = ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
             if (Build.VERSION.SDK_INT >= 33 &&
-                ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) add(Manifest.permission.POST_NOTIFICATIONS)
+                ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+                !prefs.getBoolean("asked_notifications", false)
+            ) {
+                prefs.edit().putBoolean("asked_notifications", true).apply()
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
         }
-        if (needed.isEmpty()) begin() else permissionLauncher.launch(needed.toTypedArray())
+        if (needed.isEmpty()) {
+            begin()
+        } else {
+            try {
+                permissionLauncher.launch(needed.toTypedArray())
+            } catch (e: Exception) {
+                com.bruce.ennatkal.CrashLog.record(ctx, e, "permission request")
+                if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begin()
+                else error = "Please allow the microphone for En Natkal in phone Settings → Apps → En Natkal → Permissions."
+            }
+        }
     }
 
     LaunchedEffect(Unit) {

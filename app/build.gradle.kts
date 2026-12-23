@@ -20,8 +20,8 @@ android {
         // Android 11+: needed for Keystore keys that accept fingerprint OR screen-lock PIN.
         minSdk = 30
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.3.3"
+        versionCode = 7
+        versionName = "0.3.4"
         ndk {
             // 64-bit ARM phones only (every phone that runs Android 11 well).
             abiFilters += listOf("arm64-v8a")
@@ -103,6 +103,10 @@ dependencies {
     implementation(libs.sqlcipher.android)
     implementation(libs.androidx.sqlite)
     implementation(libs.androidx.biometric)
+    // biometric 1.1.0 pulls in an old Fragment library whose FragmentActivity rejects the
+    // request codes used by today's permission launcher ("Can only use lower 16 bits for
+    // requestCode" crash on the Record screen). Pin a current Fragment.
+    implementation(libs.androidx.fragment.ktx)
     implementation(libs.tink.android)
     implementation(libs.kotlinx.coroutines.android)
 
