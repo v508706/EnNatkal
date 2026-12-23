@@ -50,6 +50,11 @@ fun LockScreen(
             Spacer(Modifier.height(16.dp))
             Text("என் நாட்கள்", style = MaterialTheme.typography.headlineLarge)
             Text("En Natkal", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Version " + com.bruce.ennatkal.CrashLog.version(androidx.compose.ui.platform.LocalContext.current),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Spacer(Modifier.height(24.dp))
 
             if (crashReport != null) {
@@ -61,7 +66,7 @@ fun LockScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(
-                            crashReport.lineSequence().drop(4).take(3).joinToString("\n"),
+                            crashReport.lineSequence().drop(3).filter { it.isNotBlank() }.take(3).joinToString("\n"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 4,

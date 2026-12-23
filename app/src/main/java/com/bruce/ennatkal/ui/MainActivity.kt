@@ -200,6 +200,7 @@ class MainActivity : FragmentActivity() {
                                 }
                             } catch (e: Throwable) {
                                 com.bruce.ennatkal.CrashLog.record(this@MainActivity, e, "recover recording")
+                                com.bruce.ennatkal.CrashLog.step(this@MainActivity, null)
                                 orphans = orphans - file // hide for now; offered again next unlock
                                 android.widget.Toast.makeText(
                                     this@MainActivity,

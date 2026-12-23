@@ -120,9 +120,11 @@ fun RecordScreen(
     fun save() {
         saving = true
         val target = Recorder.targetEntryId ?: entryId
+        com.bruce.ennatkal.CrashLog.step(ctx, "save: stopping recorder")
         val file = Recorder.stop(ctx)
         scope.launch {
             if (file == null) {
+                com.bruce.ennatkal.CrashLog.step(ctx, null)
                 saving = false
                 error = "Nothing was recorded."
                 return@launch
@@ -131,6 +133,7 @@ fun RecordScreen(
                 withContext(Dispatchers.IO) { AudioStore.importRecording(ctx, db, audio, file, target) }
             } catch (e: Throwable) {
                 com.bruce.ennatkal.CrashLog.record(ctx, e, "save recording")
+                com.bruce.ennatkal.CrashLog.step(ctx, null)
                 saving = false
                 error = "Couldn't save (${e.javaClass.simpleName}). The recording is kept; it will be offered again next time you unlock."
                 return@launch

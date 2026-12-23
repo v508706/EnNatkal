@@ -1,11 +1,11 @@
 package com.bruce.ennatkal.audio
 
 import android.content.Context
-import android.media.MediaMetadataRetriever
 import com.bruce.ennatkal.data.AudioClip
 import com.bruce.ennatkal.data.DiaryDatabase
 import com.bruce.ennatkal.data.Entry
 import androidx.room.withTransaction
+import com.bruce.ennatkal.CrashLog
 import java.io.File
 import java.util.UUID
 
@@ -28,17 +28,16 @@ object AudioStore {
             .sortedBy { it.name }
     }
 
-    fun durationMs(file: File): Long {
-        val r = MediaMetadataRetriever()
-        return try {
-            r.setDataSource(file.absolutePath)
-            r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-        } catch (e: Exception) {
-            null
-        } finally {
-            r.release()
-        } ?: (file.length() * 8 * 1000 / 48_000) // estimate from the 48 kbps bitrate
-    }
+    /**
+     * Length of an AAC-ADTS recording, by walking its frame headers (each frame = 1024 samples).
+     * Pure Kotlin: avoids the phone's native media parser, which can misbehave on a file that
+     * was cut off by a crash. Falls back to a bitrate estimate.
+     */
+    fun durationMs(file: File): Long = (try {
+        AdtsInfo.durationMs(file.readBytes())
+    } catch (e: Throwable) {
+        0L
+    }).takeIf { it > 0 } ?: (file.length() * 8 * 1000 / 48_000)
 
     /**
      * Encrypts [src] into storage, deletes the plaintext, and attaches it to [entryId]
@@ -47,6 +46,7 @@ object AudioStore {
     suspend fun importRecording(
         ctx: Context, db: DiaryDatabase, crypto: AudioCrypto, src: File, entryId: Long?,
     ): Long {
+        CrashLog.step(ctx, "save: reading recording")
         val started = startedAt(src)
         val duration = durationMs(src)
         val plainSize = src.length()
@@ -54,12 +54,14 @@ object AudioStore {
         val dst = File(audioDir(ctx), name)
         // Leftovers from an earlier failed attempt.
         audioDir(ctx).listFiles { f -> f.name.endsWith(".part") }?.forEach { it.delete() }
+        CrashLog.step(ctx, "save: encrypting")
         try {
             crypto.encryptFile(src, dst)
         } catch (e: Throwable) {
             dst.delete()
             throw e
         }
+        CrashLog.step(ctx, "save: writing diary entry")
         val id = db.withTransaction {
             val id = entryId?.takeIf { db.entries().get(it) != null }
                 ?: db.entries().insert(Entry(createdAt = started, updatedAt = started, title = "", body = ""))
@@ -68,6 +70,7 @@ object AudioStore {
             )
             id
         }
+        CrashLog.step(ctx, null)
         src.delete() // only after the encrypted copy and the DB rows are safely in place
         return id
     }

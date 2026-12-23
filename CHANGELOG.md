@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.3 — 23 Dec 2026
+- Found why fixes weren't reaching the phone: the signing-key secrets were never set, so every build had a different temporary key and Android refused to install it as an update. The build now stops with a clear error unless the key secrets exist.
+- Version number shown on the lock screen and in Settings, so you can see which build is installed.
+- Recording length is now worked out in pure Kotlin from the AAC frames (no native media parser on the save path).
+- Save steps leave a breadcrumb: if the app is ever killed mid-save (even by a native crash), the next launch shows "Closed during: …" in the crash report.
+
 ## 0.3.2 — 9 Dec 2026 (fix)
 - Fix: Save (and "Keep" on a recovered recording) closed the app. Encryption finished, then the app tried to sync an already-closed file (SyncFailedException). Recordings left behind by this bug are offered again and now save correctly.
 - Saving is now all-or-nothing: the encrypted file and the diary rows are written first; only then is the temporary recording deleted.

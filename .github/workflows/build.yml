@@ -46,7 +46,12 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ennatkal.jks"
             echo "ENNATKAL_KEYSTORE_FILE=$RUNNER_TEMP/ennatkal.jks" >> "$GITHUB_ENV"
           else
-            echo "::warning::ENNATKAL_KEYSTORE_BASE64 secret not set. APK is signed with a temporary debug key and cannot update a properly signed install."
+            echo "::error::Signing key missing. Add repo secrets ENNATKAL_KEYSTORE_BASE64 and ENNATKAL_KEYSTORE_PASSWORD (Settings > Secrets and variables > Actions). Without them every build gets a different key and Android refuses to install it as an update."
+            exit 1
+          fi
+          if [ -z "${{ secrets.ENNATKAL_KEYSTORE_PASSWORD }}" ]; then
+            echo "::error::ENNATKAL_KEYSTORE_PASSWORD secret missing."
+            exit 1
           fi
 
       - name: Build release APK
